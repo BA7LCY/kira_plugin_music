@@ -1,0 +1,630 @@
+{
+  "listening_room_url": {
+    "type": "string",
+    "name": "听歌房链接",
+    "hint": "“一起听”功能的链接。配置后 AI 可通过 get_listening_room 工具提供；留空表示不提供。默认：留空（不提供）。",
+    "default": ""
+  },
+  "search_config": {
+    "type": "section",
+    "name": "搜歌配置",
+    "hint": "配置搜索结果数量、候选展示方式和候选缓存时长。",
+    "collapsed": false,
+    "fields": {
+      "song_limit": {
+        "type": "integer",
+        "name": "搜索歌曲数量限制",
+        "hint": "每次搜索返回的候选歌曲数量，范围 1-20，默认 5；select_modes 含 single 时只取 1 首候选，是否发送由 AI 调用 play_music 决定。填错时插件会按 5 处理。",
+        "default": 5
+      },
+      "select_modes": {
+        "type": "multi_select",
+        "name": "选择模式",
+        "hint": "候选展示方式，可多选。text=返回文字候选列表（始终返回文字，保留此项用于兼容）；image=额外发送带编号的候选图片；single=只取 1 首候选（不会自动发送，由 AI 调用 play_music 决定）。默认：text。",
+        "options": [
+          "single",
+          "image",
+          "text"
+        ],
+        "default": [
+          "text"
+        ]
+      },
+      "cards_per_row": {
+        "type": "integer",
+        "name": "候选菜单的列数",
+        "hint": "图片模式下每行显示的歌曲数量，范围 1-5，默认 3；填错时按 3 处理。",
+        "default": 3
+      },
+      "candidate_ttl_minutes": {
+        "type": "integer",
+        "name": "候选缓存时长（分钟）",
+        "hint": "搜索后候选编号在内存中保留多久，范围 1-1440，默认 30 分钟。超时后需要重新搜索；填错时按 30 处理。",
+        "default": 30
+      }
+    }
+  },
+  "send_config": {
+    "type": "section",
+    "name": "发歌配置",
+    "hint": "配置歌曲发送方式顺序，以及发送成功后的附加内容。",
+    "collapsed": false,
+    "fields": {
+      "send_modes": {
+        "type": "multi_select",
+        "name": "发送模式",
+        "hint": "按列表顺序尝试发送方式，失败时自动尝试下一种。可选：record_link=语音链接、record_local=本地语音、file_link=文件链接、file_local=本地文件、text=文本链接、card=QQ 音乐卡片（仅 QQ 平台，部分音源可用，失败自动降级）。默认：record_local、record_link、file_local、file_link、text（不默认启用卡片）。AI 按用户要求点歌时可传 send_mode 指定 file（文件）、voice（语音）、link（链接）或 card（QQ 音乐卡片），只影响这一次点歌；不传时使用这里的顺序。",
+        "options": [
+          "record_link",
+          "record_local",
+          "file_link",
+          "file_local",
+          "text",
+          "card"
+        ],
+        "default": [
+          "record_local",
+          "record_link",
+          "file_local",
+          "file_link",
+          "text"
+        ]
+      },
+      "enable_comments": {
+        "type": "switch",
+        "name": "发送热评",
+        "hint": "歌曲发送成功后，尝试获取并发送一条热门评论；需要音源支持热评。默认：开启。",
+        "default": true
+      },
+      "enable_lyrics": {
+        "type": "switch",
+        "name": "发送歌词图片",
+        "hint": "歌曲发送成功后，尝试获取歌词并渲染为图片发送；需要音源支持歌词。默认：关闭。",
+        "default": false
+      },
+      "temp_ttl_hours": {
+        "type": "integer",
+        "name": "临时音频保留时长（小时）",
+        "hint": "下载到 temp 目录的音频保留多久，范围 0-8760，默认 72；0 表示不自动清理。插件启动时清理一次，之后每小时清理一次超过保留时间的普通文件；不会动 music.db、配置或登录凭据。填错时按 72 处理，超出范围会自动限制到 0-8760。",
+        "default": 72
+      }
+    }
+  },
+  "netease": {
+    "type": "section",
+    "name": "网易云音乐",
+    "hint": "配置网易云音乐的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：1；重复时插件会自动递增后面的值。",
+        "default": 1
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "cookies": {
+        "type": "textarea",
+        "name": "Cookies",
+        "hint": "该音源需要的登录 Cookies。QQ 音乐/酷狗可在插件 WebUI 扫码登录自动保存；留空只能使用免登录接口。",
+        "default": ""
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      },
+      "enc_sec_key": {
+        "type": "textarea",
+        "name": "网易云评论密钥",
+        "hint": "网易云评论接口的固定参数；通常不需要修改。",
+        "default": "45c8bcb07e69c6b545d3045559bd300db897509b8720ee2b45a72bf2d3b216ddc77fb10daec4ca54b466f2da1ffac1e67e245fea9d842589dc402b92b262d3495b12165a721aed880bf09a0a99ff94c959d04e49085dc21c78bbbe8e3331827c0ef0035519e89f097511065643120cbc478f9c0af96400ba4649265781fc9079"
+      },
+      "enc_params": {
+        "type": "textarea",
+        "name": "网易云评论参数",
+        "hint": "网易云评论接口的固定参数；通常不需要修改。",
+        "default": "D33zyir4L/58v1qGPcIPjSee79KCzxBIBy507IYDB8EL7jEnp41aDIqpHBhowfQ6iT1Xoka8jD+0p44nRKNKUA0dv+n5RWPOO57dZLVrd+T1J/sNrTdzUhdHhoKRIgegVcXYjYu+CshdtCBe6WEJozBRlaHyLeJtGrABfMOEb4PqgI3h/uELC82S05NtewlbLZ3TOR/TIIhNV6hVTtqHDVHjkekrvEmJzT5pk1UY6r0="
+      }
+    }
+  },
+  "netease_api": {
+    "type": "section",
+    "name": "网易云音乐API版",
+    "hint": "配置网易云音乐API版的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：10；重复时插件会自动递增后面的值。",
+        "default": 10
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "base_url": {
+        "type": "string",
+        "name": "API 根地址",
+        "hint": "该音源 API 的根地址，例如 https://example.com；不要以 / 结尾。填错会导致搜索或播放失败。",
+        "default": "https://zm.wwoyun.cn"
+      },
+      "api_token": {
+        "type": "sensitive",
+        "name": "API 访问密钥",
+        "hint": "API 访问密钥；服务不需要时留空。",
+        "default": ""
+      },
+      "cookies": {
+        "type": "textarea",
+        "name": "Cookies",
+        "hint": "该音源需要的登录 Cookies。QQ 音乐/酷狗可在插件 WebUI 扫码登录自动保存；留空只能使用免登录接口。",
+        "default": ""
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "kuwo": {
+    "type": "section",
+    "name": "酷我音乐",
+    "hint": "配置酷我音乐的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：15；重复时插件会自动递增后面的值。",
+        "default": 15
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "quality": {
+        "type": "string",
+        "name": "文件音质",
+        "hint": "下载/发送文件时请求的音质。默认：lossless；可选：standard、exhigh、lossless、hires、hifi、sur、jymaster。平台不支持时会回退到较低音质。",
+        "default": "lossless",
+        "options": [
+          "standard",
+          "exhigh",
+          "lossless",
+          "hires",
+          "hifi",
+          "sur",
+          "jymaster"
+        ]
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "qqmusic": {
+    "type": "section",
+    "name": "QQ 音乐",
+    "hint": "配置QQ 音乐的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：20；重复时插件会自动递增后面的值。",
+        "default": 20
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "uin": {
+        "type": "string",
+        "name": "绑定 QQ 号",
+        "hint": "QQ 音乐登录后使用的 QQ 号；扫码成功会自动保存。",
+        "default": "10001"
+      },
+      "cookies": {
+        "type": "textarea",
+        "name": "QQ 音乐 Cookies",
+        "hint": "该音源需要的登录 Cookies。QQ 音乐/酷狗可在插件 WebUI 扫码登录自动保存；留空只能使用免登录接口。",
+        "default": ""
+      },
+      "quality": {
+        "type": "string",
+        "name": "文件音质",
+        "hint": "下载/发送文件时请求的音质。默认：lossless；可选：standard、exhigh、lossless。平台不支持时会回退到较低音质。",
+        "default": "lossless",
+        "options": [
+          "standard",
+          "exhigh",
+          "lossless"
+        ]
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "kugou": {
+    "type": "section",
+    "name": "酷狗音乐",
+    "hint": "配置酷狗音乐的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：30；重复时插件会自动递增后面的值。",
+        "default": 30
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "cookies": {
+        "type": "textarea",
+        "name": "酷狗 Cookies",
+        "hint": "该音源需要的登录 Cookies。QQ 音乐/酷狗可在插件 WebUI 扫码登录自动保存；留空只能使用免登录接口。",
+        "default": ""
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "kugou_api": {
+    "type": "section",
+    "name": "酷狗音乐API版",
+    "hint": "配置酷狗音乐API版的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：40；重复时插件会自动递增后面的值。",
+        "default": 40
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "base_url": {
+        "type": "string",
+        "name": "KuGouMusicApi 地址",
+        "hint": "该音源 API 的根地址，例如 https://example.com；不要以 / 结尾。填错会导致搜索或播放失败。",
+        "default": "http://127.0.0.1:3000"
+      },
+      "cookies": {
+        "type": "textarea",
+        "name": "酷狗 Cookies",
+        "hint": "该音源需要的登录 Cookies。QQ 音乐/酷狗可在插件 WebUI 扫码登录自动保存；留空只能使用免登录接口。",
+        "default": ""
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "soda": {
+    "type": "section",
+    "name": "汽水音乐",
+    "hint": "配置汽水音乐的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：50；重复时插件会自动递增后面的值。",
+        "default": 50
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "txqq": {
+    "type": "section",
+    "name": "TXQQ",
+    "hint": "配置TXQQ的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：60；重复时插件会自动递增后面的值。",
+        "default": 60
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "default_sub_source": {
+        "type": "string",
+        "name": "默认子音源",
+        "hint": "聚合音源默认使用的子音源。默认：netease；可选：netease、qq、kugou、kuwo、baidu、1ting、migu、lizhi、qingting、ximalaya、5singyc、5singfc、kg。",
+        "default": "netease",
+        "options": [
+          "netease",
+          "qq",
+          "kugou",
+          "kuwo",
+          "baidu",
+          "1ting",
+          "migu",
+          "lizhi",
+          "qingting",
+          "ximalaya",
+          "5singyc",
+          "5singfc",
+          "kg"
+        ]
+      },
+      "cookies": {
+        "type": "textarea",
+        "name": "Cookies",
+        "hint": "该音源需要的登录 Cookies。QQ 音乐/酷狗可在插件 WebUI 扫码登录自动保存；留空只能使用免登录接口。",
+        "default": ""
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "hgovo": {
+    "type": "section",
+    "name": "盒盖API",
+    "hint": "配置盒盖API的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：65；重复时插件会自动递增后面的值。",
+        "default": 65
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "default_sub_source": {
+        "type": "string",
+        "name": "默认子音源",
+        "hint": "聚合音源默认使用的子音源。默认：qq；可选：qs、kw、zxl、bd、wy_vip、qq、wy_member。",
+        "default": "qq",
+        "options": [
+          "qs",
+          "kw",
+          "zxl",
+          "bd",
+          "wy_vip",
+          "qq",
+          "wy_member"
+        ]
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "neko": {
+    "type": "section",
+    "name": "Neko云音乐",
+    "hint": "配置Neko云音乐的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：70；重复时插件会自动递增后面的值。",
+        "default": 70
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "base_url": {
+        "type": "string",
+        "name": "API 根地址",
+        "hint": "该音源 API 的根地址，例如 https://example.com；不要以 / 结尾。填错会导致搜索或播放失败。",
+        "default": "https://music.nekocore.cn"
+      },
+      "quality": {
+        "type": "string",
+        "name": "文件音质",
+        "hint": "下载/发送文件时请求的音质。默认：hq；可选：standard、hq、sq、hires。平台不支持时会回退到较低音质。",
+        "default": "hq",
+        "options": [
+          "standard",
+          "hq",
+          "sq",
+          "hires"
+        ]
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "xunhuisi": {
+    "type": "section",
+    "name": "巡回寺Q音",
+    "hint": "配置巡回寺Q音的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：75；重复时插件会自动递增后面的值。",
+        "default": 75
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "quality": {
+        "type": "string",
+        "name": "文件音质",
+        "hint": "下载/发送文件时请求的音质。默认：high；可选：standard、high、lossless。平台不支持时会回退到较低音质。",
+        "default": "high",
+        "options": [
+          "standard",
+          "high",
+          "lossless"
+        ]
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "apple": {
+    "type": "section",
+    "name": "Apple Music",
+    "hint": "配置Apple Music的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：80；重复时插件会自动递增后面的值。",
+        "default": 80
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：开启；关闭后不参与搜索、点歌和回退。",
+        "default": true
+      },
+      "region": {
+        "type": "string",
+        "name": "首选商店地区",
+        "hint": "Apple Music 商店地区代码，例如 US、CN、JP；默认：US。填错会导致搜索不到该地区的歌曲。",
+        "default": "US"
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  },
+  "subsonic": {
+    "type": "section",
+    "name": "Subsonic / OpenSubsonic",
+    "hint": "配置Subsonic / OpenSubsonic的启用状态、优先级、登录凭据和网络选项。",
+    "collapsed": true,
+    "fields": {
+      "priority": {
+        "type": "integer",
+        "name": "优先级",
+        "hint": "音源优先级，数字越小越先尝试。默认：90；重复时插件会自动递增后面的值。",
+        "default": 90
+      },
+      "enable": {
+        "type": "switch",
+        "name": "启用此音源",
+        "hint": "是否启用这个音源。默认：关闭；关闭后不参与搜索、点歌和回退。",
+        "default": false
+      },
+      "base_url": {
+        "type": "string",
+        "name": "服务根地址",
+        "hint": "该音源 API 的根地址，例如 https://example.com；不要以 / 结尾。填错会导致搜索或播放失败。",
+        "default": ""
+      },
+      "username": {
+        "type": "string",
+        "name": "用户名",
+        "hint": "Subsonic 服务用户名；与密码一起填写。",
+        "default": ""
+      },
+      "password": {
+        "type": "sensitive",
+        "name": "密码",
+        "hint": "Subsonic 服务密码；与用户名一起填写。",
+        "default": ""
+      },
+      "quality": {
+        "type": "string",
+        "name": "文件音质",
+        "hint": "下载/发送文件时请求的音质。默认：sq；可选：standard、hq、sq、hires。平台不支持时会回退到较低音质。",
+        "default": "sq",
+        "options": [
+          "standard",
+          "hq",
+          "sq",
+          "hires"
+        ]
+      },
+      "proxy": {
+        "type": "string",
+        "name": "代理地址",
+        "hint": "可选的代理地址，例如 http://127.0.0.1:7890；留空表示直连。填错会导致该音源请求失败。",
+        "default": ""
+      }
+    }
+  }
+}

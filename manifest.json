@@ -1,0 +1,26 @@
+{
+  "plugin_id": "kira_plugin_music",
+  "display_name": "聚合点歌",
+  "version": "1.0.0",
+  "author": "BA7LCY",
+  "repo": "https://github.com/BA7LCY/kira_plugin_music",
+  "description": "多音源聚合点歌插件：AI 工具搜索、点歌和歌词，插件 WebUI 管理收藏、歌单、历史与扫码登录。",
+  "icon": "logo.png",
+  "core_version": ">=3.5.2",
+  "tags": [
+    "音乐",
+    "点歌",
+    "歌词",
+    "WebUI"
+  ],
+  "locales": {
+    "zh": {
+      "display_name": "聚合点歌",
+      "description": "多音源聚合点歌插件：AI 工具搜索、点歌和歌词，插件 WebUI 管理收藏、歌单、历史与扫码登录。"
+    },
+    "en": {
+      "display_name": "Music",
+      "description": "Multi-source music plugin with AI tools for search, playback and lyrics, plus a plugin WebUI for favorites, playlists, history and QR login."
+    }
+  }
+}

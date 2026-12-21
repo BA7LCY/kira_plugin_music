@@ -1,0 +1,3 @@
+# KiraAI 已自带 Pillow、aiohttp、aiosqlite 等依赖；aiofiles 不在宿主依赖中，需要单独安装。
+mutagen>=1.47
+aiofiles>=25.1.0
