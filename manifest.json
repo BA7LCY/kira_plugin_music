@@ -1,7 +1,7 @@
 {
   "plugin_id": "kira_plugin_music",
   "display_name": "聚合点歌",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "BA7LCY",
   "repo": "https://github.com/BA7LCY/kira_plugin_music",
   "description": "多音源聚合点歌插件：AI 工具搜索、点歌和歌词，插件 WebUI 管理收藏、歌单、历史与扫码登录。",

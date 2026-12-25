@@ -231,6 +231,10 @@ def test_play_music_by_candidate_index_runs_background(plugin_import, make_confi
     text = asyncio.run(scenario())
     assert text.startswith("请求已受理，任务编号：")
     assert "无需重复调用" in text
+    assert "已选歌曲：《歌名》 - 歌手（音源：网易云音乐）" in text
+    assert "自然带出已选歌曲的歌名和歌手" in text
+    assert "不要汇报任务编号或发送过程" in text
+    assert "不要声称已经发送成功或承诺结果" in text
     assert len(sender.song_calls) == 1
     assert sender.song_calls[0][3] is song
     assert sender.song_calls[0][4] is None
@@ -265,7 +269,9 @@ def test_play_music_file_mode_resends_same_candidate_without_search(
     voice, file_result = asyncio.run(scenario())
     assert voice.startswith("请求已受理，任务编号：")
     assert "无需重复调用" in voice
+    assert "已选歌曲：《歌名》 - 歌手（音源：网易云音乐）" in voice
     assert file_result.startswith("请求已受理，任务编号：")
+    assert "已选歌曲：《歌名》 - 歌手（音源：网易云音乐）" in file_result
     assert "send_mode" in file_result
     assert "文件" in file_result
     assert len(service.search_calls) == 1
@@ -363,8 +369,40 @@ def test_play_music_by_name_uses_search(plugin_import, make_config):
 
     text = asyncio.run(scenario())
     assert "请求已受理" in text
+    assert "已选歌曲：《歌名》 - 歌手（音源：网易云音乐）" in text
+    assert "自然带出已选歌曲的歌名和歌手" in text
     assert service.search_calls[0][1]["fallback"] is False
     assert sender.song_calls[0][3] is song
+
+
+@pytest.mark.parametrize(
+    ("name", "artists", "expected"),
+    [
+        ("歌名", "", "已选歌曲：《歌名》（音源：网易云音乐）"),
+        ("", "", "已选歌曲：未知歌曲（音源：网易云音乐）"),
+        ("", "歌手", "已选歌曲：未知歌曲 - 歌手（音源：网易云音乐）"),
+    ],
+)
+def test_play_music_return_handles_missing_song_fields(
+    plugin_import, make_config, name, artists, expected
+):
+    player = FakePlayer()
+    song = make_song(plugin_import, name=name, artists=artists)
+    service = FakeService(search_result=make_result(player, [song]))
+    sender = FakeSender()
+    actions, tasks, _ = build_actions(
+        plugin_import, make_config, sender=sender, service=service
+    )
+
+    async def scenario():
+        result = await actions.play_music(make_event(), song_name="歌名")
+        await tasks.drain()
+        return result
+
+    text = asyncio.run(scenario())
+    assert expected in text
+    assert "None" not in text
+    assert "《》" not in text
 
 
 def test_play_music_failure_notifies_model(plugin_import, make_config):

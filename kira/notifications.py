@@ -10,8 +10,9 @@ from ..core.logging import logger
 MARKER_KEY = "kira_music_marker"
 FACTS_KEY = "kira_music_facts"
 TASK_ACCEPTED_GUIDANCE = (
-    "请求已受理，无需重复调用。请按当前人设自然接话，不汇报执行过程，"
-    "不使用固定话术，不承诺结果。最多回复一个 <msg>，此前已回应则无需再次回复。"
+    "无需重复调用。请按当前人设自然接话，并在回复里自然带出已选歌曲的歌名和歌手；"
+    "不要汇报任务编号或发送过程，不使用固定话术，不要声称已经发送成功或承诺结果。"
+    "最多回复一个 <msg>，此前已回应则无需再次回复。"
     "如果用户随后明确要求换一种发送方式（例如要文件或卡片），可以再次调用 play_music，"
     "用 candidate_index 和 send_mode 重发同一首歌，不必重新搜索。"
 )

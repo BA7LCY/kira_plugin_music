@@ -29,6 +29,21 @@ SEND_MODE_PRESETS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _format_selected_song(song: Any, player: Any) -> str:
+    """把已选歌曲整理成给主模型看的简短标签。"""
+    raw_name = (song.name or "").strip()
+    song_text = f"《{raw_name}》" if raw_name else "未知歌曲"
+    artists = (song.artists or "").strip()
+    if artists:
+        song_text = f"{song_text} - {artists}"
+    platform = getattr(player, "platform", None)
+    source = (
+        getattr(platform, "display_name", "") or getattr(platform, "name", "") or ""
+    )
+    source = str(source).strip() or "未知音源"
+    return f"{song_text}（音源：{source}）"
+
+
 class MusicActions:
     """LLM 工具背后的音乐动作，不导入 KiraAI 运行时。"""
 
@@ -212,7 +227,11 @@ class MusicActions:
             self._run_play(task_id, sid, target, player, song, modes),
             name=f"music_play_{task_id}",
         )
-        return f"请求已受理，任务编号：{task_id}。{TASK_ACCEPTED_GUIDANCE}"
+        return (
+            f"请求已受理，任务编号：{task_id}。"
+            f"已选歌曲：{_format_selected_song(song, player)}。"
+            f"{TASK_ACCEPTED_GUIDANCE}"
+        )
 
     @staticmethod
     def _resolve_send_modes(send_mode: str) -> list[str] | None:
