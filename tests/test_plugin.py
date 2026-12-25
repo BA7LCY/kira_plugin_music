@@ -440,7 +440,7 @@ def test_manifest_and_schema_are_consistent():
 
     assert manifest["plugin_id"] == PLUGIN_ID == PLUGIN_ROOT.name
     assert manifest["display_name"] == "聚合点歌"
-    assert manifest["version"] == "1.0.0"
+    assert manifest["version"] == "1.0.1"
     assert manifest["author"] == "BA7LCY"
     assert manifest["repo"] == "https://github.com/BA7LCY/kira_plugin_music"
     assert manifest["icon"] == "logo.png"
@@ -618,7 +618,8 @@ def test_readme_documents_tools_and_install():
     assert "13" in readme
     assert "aiofiles" in readme
     assert "WebUI" in readme
-    assert "1.0.0" in readme
+    assert "1.0.1" in readme
+    assert "已选歌曲" in readme
     assert "temp_ttl_hours" in readme
     assert "send_mode=file" in readme
     assert "QQ 音乐卡片" in readme
@@ -651,7 +652,7 @@ def test_readme_follows_reference_layout():
     assert readme.index(warnings[0]) < readme.index(headings[0])
 
     assert "# 聚合点歌" in readme
-    assert "version-1.0.0-4e9a06" in readme
+    assert "version-1.0.1-4e9a06" in readme
     assert "KiraAI-%E2%89%A53.5.2" in readme
     assert "Python-3.10%2B" in readme
     for target in (

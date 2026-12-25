@@ -41,6 +41,15 @@ def test_find_notifications_reads_single_event(plugin_import):
     assert notifications.find_notifications(SimpleNamespace(extra={}, messages=[])) == []
 
 
+def test_task_accepted_guidance_asks_model_to_mention_song(plugin_import):
+    notifications = plugin_import("kira.notifications")
+    guidance = notifications.TASK_ACCEPTED_GUIDANCE
+    assert "无需重复调用" in guidance
+    assert "自然带出已选歌曲的歌名和歌手" in guidance
+    assert "不要汇报任务编号或发送过程" in guidance
+    assert "不要声称已经发送成功或承诺结果" in guidance
+
+
 def test_notification_target_from_event(plugin_import):
     notifications = plugin_import("kira.notifications")
     session = SimpleNamespace(adapter_name="qq", session_type="gm", peer_id="g1")
