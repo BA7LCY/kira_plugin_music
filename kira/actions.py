@@ -70,6 +70,7 @@ class MusicActions:
         song_name: str,
         artist: str = "",
         platform: str = "",
+        show_candidates: bool = False,
     ) -> str:
         """搜索并缓存候选，返回给主模型的文字清单。"""
         query = (song_name or "").strip()
@@ -124,7 +125,10 @@ class MusicActions:
         skipped = "、".join(getattr(result, "skipped_trial_sources", []) or [])
         if skipped:
             notes.append(f"已跳过仅提供试听的音源：{skipped}。")
-        if "image" in self.config.search_config.select_modes:
+        if (
+            show_candidates is True
+            and "image" in self.config.search_config.select_modes
+        ):
             if batch.image_sent:
                 notes.append("候选图片已经发送过，本次不重复发送。")
             else:
@@ -146,7 +150,7 @@ class MusicActions:
         return (
             f"{text}{best_line}{note_text}\n\n"
             f"候选批次：{batch.selection_id}（共 {len(songs)} 首）。"
-            "请根据用户意图自然询问；用户选定后调用 play_music，"
+            "点歌时若已明确匹配，直接调用 play_music；否则按需询问用户。"
             "用 candidate_index=编号 指定歌曲；若候选列表已更新，同时传 selection_id。"
             "用户要文件时，调用 play_music 并传 send_mode=file；要语音时传 voice，"
             "只要链接时传 link；在 QQ 平台上想要音乐卡片时传 card；"

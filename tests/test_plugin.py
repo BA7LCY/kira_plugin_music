@@ -75,7 +75,11 @@ def test_import_registers_tools_page_apis_and_hooks(plugin_import):
     ):
         # Official KiraAI 3.5.2 does not support per-tool timeouts.
         assert comp.tools[tool_name].get("timeout") is None
-    assert comp.tools["search_music"]["parameters"]["required"] == ["song_name"]
+    search_params = comp.tools["search_music"]["parameters"]
+    assert search_params["required"] == ["song_name"]
+    show = search_params["properties"]["show_candidates"]
+    assert show["type"] == "boolean"
+    assert show["default"] is False
     assert comp.tools["play_music"]["parameters"]["required"] == []
     assert (
         comp.tools["play_music"]["parameters"]["properties"]["candidate_index"]["type"]
@@ -85,10 +89,9 @@ def test_import_registers_tools_page_apis_and_hooks(plugin_import):
     assert play_props["send_mode"]["type"] == "string"
     assert "file" in play_props["send_mode"]["description"]
     assert "card=QQ 音乐卡片" in play_props["send_mode"]["description"]
-    assert comp.tools["search_music"]["description"] == (
-        "仅在用户明确要求搜索、查看版本或列出候选时调用；只返回候选，不播放。"
-        "普通点歌请调用 play_music。"
-    )
+    search_desc = comp.tools["search_music"]["description"]
+    assert "普通点歌" in search_desc and "play_music" in search_desc
+    assert "show_candidates=true" in search_desc
     assert comp.tools["play_music"]["description"] == (
         "点歌或播放请求直接调用本工具；按歌名（可附歌手、音源）搜索并发送最匹配的一首。"
         "不要先调用 search_music。"
@@ -270,8 +273,10 @@ def test_tools_delegate_to_actions(plugin_import, tmp_path):
     calls = []
 
     class FakeActions:
-        async def search_music(self, event, song_name, artist="", platform=""):
-            calls.append(("search_music", song_name, artist, platform))
+        async def search_music(
+            self, event, song_name, artist="", platform="", show_candidates=False
+        ):
+            calls.append(("search_music", song_name, artist, platform, show_candidates))
             return "search-result"
 
         async def play_music(
@@ -314,6 +319,10 @@ def test_tools_delegate_to_actions(plugin_import, tmp_path):
             == "search-result"
         )
         assert (
+            await plugin.tool_search_music(event, "晴天", show_candidates=True)
+            == "search-result"
+        )
+        assert (
             await plugin.tool_play_music(
                 event,
                 song_name="晴天",
@@ -331,7 +340,8 @@ def test_tools_delegate_to_actions(plugin_import, tmp_path):
 
     asyncio.run(scenario())
     assert calls == [
-        ("search_music", "晴天", "周杰伦", "qq"),
+        ("search_music", "晴天", "周杰伦", "qq", False),
+        ("search_music", "晴天", "", "", True),
         ("play_music", "晴天", "", "", 2, "abc", "file"),
         ("get_lyrics", "晴天", "周杰伦", ""),
         ("get_listening_room",),
@@ -440,7 +450,7 @@ def test_manifest_and_schema_are_consistent():
 
     assert manifest["plugin_id"] == PLUGIN_ID == PLUGIN_ROOT.name
     assert manifest["display_name"] == "聚合点歌"
-    assert manifest["version"] == "1.0.1"
+    assert manifest["version"] == "1.0.2"
     assert manifest["author"] == "BA7LCY"
     assert manifest["repo"] == "https://github.com/BA7LCY/kira_plugin_music"
     assert manifest["icon"] == "logo.png"
@@ -618,7 +628,7 @@ def test_readme_documents_tools_and_install():
     assert "13" in readme
     assert "aiofiles" in readme
     assert "WebUI" in readme
-    assert "1.0.1" in readme
+    assert "1.0.2" in readme
     assert "已选歌曲" in readme
     assert "temp_ttl_hours" in readme
     assert "send_mode=file" in readme
@@ -652,7 +662,7 @@ def test_readme_follows_reference_layout():
     assert readme.index(warnings[0]) < readme.index(headings[0])
 
     assert "# 聚合点歌" in readme
-    assert "version-1.0.1-4e9a06" in readme
+    assert "version-1.0.2-4e9a06" in readme
     assert "KiraAI-%E2%89%A53.5.2" in readme
     assert "Python-3.10%2B" in readme
     for target in (

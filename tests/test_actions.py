@@ -161,7 +161,19 @@ def test_search_music_returns_candidates_and_caches_them(plugin_import, make_con
     assert tasks.tasks == []
 
 
-def test_search_music_sends_image_in_image_mode(plugin_import, make_config):
+@pytest.mark.parametrize(
+    ("modes", "kwargs", "expected"),
+    [
+        (["image", "text"], {}, False),
+        (["image"], {"show_candidates": False}, False),
+        (["image"], {"show_candidates": "false"}, False),
+        (["text"], {"show_candidates": True}, False),
+        (["image", "text"], {"show_candidates": True}, True),
+    ],
+)
+def test_search_music_image_requires_request_and_config(
+    plugin_import, make_config, modes, kwargs, expected
+):
     player = FakePlayer()
     song = make_song(plugin_import)
     service = FakeService(search_result=make_result(player, [song]))
@@ -171,16 +183,16 @@ def test_search_music_sends_image_in_image_mode(plugin_import, make_config):
         make_config,
         sender=sender,
         service=service,
-        raw={"search_config": {"select_modes": ["image", "text"]}},
+        raw={"search_config": {"select_modes": modes}},
     )
 
-    async def scenario():
-        return await actions.search_music(make_event(), "歌名")
-
-    text = asyncio.run(scenario())
-    assert "候选图片已发送" in text
-    assert len(sender.image_calls) == 1
-    assert sender.image_calls[0][0] == "sid-1"
+    text = asyncio.run(actions.search_music(make_event(), "歌名", **kwargs))
+    batch = actions.candidates.get("sid-1")
+    assert batch is not None and batch.selection_id in text
+    assert "1. 歌名 - 歌手" in text
+    assert ("候选图片已发送" in text) is expected
+    assert batch.image_sent is expected
+    assert sender.image_calls == ([("sid-1", player, [song])] if expected else [])
 
 
 def test_search_music_reports_unavailable_platform(plugin_import, make_config):
@@ -520,13 +532,16 @@ def test_search_music_reuses_same_candidates_and_image(plugin_import, make_confi
     )
 
     async def scenario():
-        first = await actions.search_music(make_event(), "歌名")
-        second = await actions.search_music(make_event(), "歌名")
-        return first, second
+        silent = await actions.search_music(make_event(), "歌名")
+        assert sender.image_calls == []
+        first = await actions.search_music(make_event(), "歌名", show_candidates=True)
+        second = await actions.search_music(make_event(), "歌名", show_candidates=True)
+        return silent, first, second
 
-    first, second = asyncio.run(scenario())
+    silent, first, second = asyncio.run(scenario())
     batch = actions.candidates.get("sid-1")
     assert batch is not None
+    assert batch.selection_id in silent
     assert "候选图片已发送" in first
     assert "候选图片已经发送过，本次不重复发送" in second
     assert "候选与上次相同，已复用原候选批次" in second

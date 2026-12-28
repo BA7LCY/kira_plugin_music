@@ -206,8 +206,9 @@ class MusicPlugin(BasePlugin):
     @register.tool(
         name="search_music",
         description=(
-            "仅在用户明确要求搜索、查看版本或列出候选时调用；只返回候选，不播放。"
-            "普通点歌请调用 play_music。"
+            "搜索歌曲并返回候选，不播放。普通点歌先调用 play_music。"
+            "点歌失败后纠正歌名、查找指定版本时默认静默搜索；"
+            "仅当用户明确要求查看候选或列出版本时传 show_candidates=true。"
         ),
         params={
             "type": "object",
@@ -227,6 +228,14 @@ class MusicPlugin(BasePlugin):
                         "并跳过只提供试听的音源。Apple Music 需明确传 apple。"
                     ),
                 },
+                "show_candidates": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "是否向用户展示候选图。默认 false，只把候选返回给你。"
+                        "仅用户明确想看列表时传 true，仍受图片配置限制。"
+                    ),
+                },
             },
             "required": ["song_name"],
         },
@@ -237,11 +246,16 @@ class MusicPlugin(BasePlugin):
         song_name: str,
         artist: str = "",
         platform: str = "",
+        show_candidates: bool = False,
     ) -> str:
         if self._actions is None:
             return "音乐插件尚未初始化。"
         return await self._actions.search_music(
-            event, song_name, artist=artist, platform=platform
+            event,
+            song_name,
+            artist=artist,
+            platform=platform,
+            show_candidates=show_candidates,
         )
 
     @register.tool(

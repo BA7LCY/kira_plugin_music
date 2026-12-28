@@ -20,7 +20,7 @@
       "select_modes": {
         "type": "multi_select",
         "name": "选择模式",
-        "hint": "候选展示方式，可多选。text=返回文字候选列表（始终返回文字，保留此项用于兼容）；image=额外发送带编号的候选图片；single=只取 1 首候选（不会自动发送，由 AI 调用 play_music 决定）。默认：text。",
+        "hint": "可多选，默认 text。text=始终把文字候选返回给 AI；image=允许在你要求查看候选时发图，AI 自己查歌时默认不发；single=只取 1 首，不自动播放。例如选 text 和 image。无效选项会被忽略，没有有效选项时用 text。",
         "options": [
           "single",
           "image",
